@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estado Mayor de Seguridad — Centro de Fusión</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0E16;
+    --panel:#101724;
+    --panel-2:#141D2E;
+    --line:#22304A;
+    --text:#E7ECF3;
+    --muted:#8593AA;
+    --amber:#E8A33D;
+    --red:#D6455A;
+    --green:#3FA796;
+    --blue:#5B8DEF;
+    --mono:'JetBrains Mono', monospace;
+    --cond:'Barlow Condensed', sans-serif;
+    --sans:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 1200px 600px at 50% -10%, rgba(91,141,239,0.08), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--blue); color:#fff;}
+
+  /* ---- TOP BAR ---- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 24px;
+    border-bottom:1px solid var(--line);
+    background:rgba(16,23,36,0.85);
+    backdrop-filter:blur(8px);
+    position:sticky; top:0; z-index:50;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand-mark{
+    width:34px; height:34px; border-radius:4px;
+    background:linear-gradient(135deg, var(--blue), #2A4A8C);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--cond); font-weight:800; font-size:15px; color:#fff;
+    box-shadow:0 0 0 1px rgba(91,141,239,0.4), 0 0 20px rgba(91,141,239,0.25);
+  }
+  .brand-text h1{
+    font-family:var(--cond); font-weight:700; font-size:19px; letter-spacing:0.3px; line-height:1;
+  }
+  .brand-text span{
+    font-size:10.5px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase;
+  }
+  .clock{font-family:var(--mono); font-size:12px; color:var(--muted); text-align:right;}
+  .clock b{color:var(--text); font-weight:600;}
+  .status-pill{
+    display:flex; align-items:center; gap:7px;
+    font-family:var(--mono); font-size:11px; letter-spacing:0.5px;
+    padding:6px 12px; border-radius:20px;
+    border:1px solid var(--line); background:var(--panel-2);
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green);}
+  .dot.warn{background:var(--amber); box-shadow:0 0 8px var(--amber);}
+  .dot.crit{background:var(--red); box-shadow:0 0 8px var(--red); animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+  .mode-btn{
+    font-family:var(--mono); font-size:10.5px; padding:5px 11px; border-radius:16px;
+    color:var(--muted); cursor:pointer; transition:all .15s;
+  }
+  .mode-btn.active{background:var(--blue); color:#fff;}
+
+  .readonly-banner{
+    display:flex; align-items:center; gap:10px;
+    background:rgba(232,163,61,0.08); border:1px solid rgba(232,163,61,0.3);
+    border-radius:8px; padding:11px 16px; margin-bottom:20px;
+    font-size:12.5px; color:#E8C490; line-height:1.5;
+  }
+  .readonly-banner b{color:var(--amber);}
+  .hidden-municipal{display:none !important;}
+
+  /* ---- LAYOUT ---- */
+  .shell{display:grid; grid-template-columns:230px 1fr; min-height:calc(100vh - 63px);}
+  .nav{
+    border-right:1px solid var(--line);
+    padding:18px 12px;
+    background:rgba(16,23,36,0.4);
+  }
+  .nav-label{
+    font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted);
+    padding:0 10px; margin:14px 0 6px;
+  }
+  .nav-item{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 10px; border-radius:6px; cursor:pointer;
+    font-size:13.5px; color:var(--muted); font-weight:500;
+    border:1px solid transparent;
+    transition:background .15s, color .15s;
+  }
+  .nav-item:hover{background:rgba(91,141,239,0.08); color:var(--text);}
+  .nav-item.active{
+    background:rgba(91,141,239,0.12); color:var(--text);
+    border-color:rgba(91,141,239,0.3);
+  }
+  .nav-num{
+    font-family:var(--mono); font-size:10.5px; color:var(--muted);
+    width:18px; text-align:center;
+  }
+  .nav-item.active .nav-num{color:var(--blue);}
+
+  .main{padding:22px 26px 60px; max-width:1400px;}
+  .view{display:none;}
+  .view.active{display:block; animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+
+  h2.view-title{
+    font-family:var(--cond); font-size:26px; font-weight:700; margin-bottom:4px; letter-spacing:0.2px;
+  }
+  .view-sub{color:var(--muted); font-size:13px; margin-bottom:22px; max-width:760px; line-height:1.5;}
+
+  /* ---- KPI GRID ---- */
+  .kpi-grid{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr));
+    gap:12px; margin-bottom:26px;
+  }
+  .kpi{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:14px 16px; position:relative; overflow:hidden;
+  }
+  .kpi::before{
+    content:''; position:absolute; top:0; left:0; width:3px; height:100%; background:var(--blue);
+  }
+  .kpi.warn::before{background:var(--amber);}
+  .kpi.crit::before{background:var(--red);}
+  .kpi-val{font-family:var(--mono); font-size:24px; font-weight:700; line-height:1;}
+  .kpi-label{font-size:11px; color:var(--muted); margin-top:6px; line-height:1.3;}
+  .kpi-delta{font-family:var(--mono); font-size:10.5px; margin-top:6px;}
+  .up{color:var(--red);} .down{color:var(--green);}
+
+  /* ---- PANELS ---- */
+  .grid-2{display:grid; grid-template-columns:1.3fr 1fr; gap:16px;}
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  @media(max-width:1000px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:18px;
+  }
+  .panel h3{
+    font-family:var(--cond); font-size:15.5px; font-weight:600; letter-spacing:0.3px;
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;
+    text-transform:uppercase; color:#C7D2E3;
+  }
+  .panel h3 small{
+    font-family:var(--mono); font-size:10px; color:var(--muted); text-transform:none; letter-spacing:0;
+  }
+
+  /* ---- ORG LIST ---- */
+  .org-list{list-style:none; display:flex; flex-direction:column; gap:8px;}
+  .org-list li{
+    display:flex; align-items:center; gap:10px;
+    font-size:13px; padding:7px 0; border-bottom:1px solid rgba(34,48,74,0.5);
+  }
+  .org-list li:last-child{border:none;}
+  .org-tag{
+    font-family:var(--mono); font-size:9.5px; padding:2px 6px; border-radius:3px;
+    background:rgba(91,141,239,0.15); color:var(--blue); white-space:nowrap;
+  }
+
+  /* ---- DATA INTEGRATION MATRIX ---- */
+  table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  th{
+    text-align:left; font-family:var(--mono); font-size:10px; text-transform:uppercase;
+    color:var(--muted); letter-spacing:0.5px; padding:8px 10px; border-bottom:1px solid var(--line);
+  }
+  td{padding:9px 10px; border-bottom:1px solid rgba(34,48,74,0.4);}
+  tr:last-child td{border:none;}
+  .badge{
+    display:inline-flex; align-items:center; gap:5px;
+    font-family:var(--mono); font-size:10.5px; padding:3px 8px; border-radius:20px;
+  }
+  .b-online{background:rgba(63,167,150,0.15); color:var(--green);}
+  .b-partial{background:rgba(232,163,61,0.15); color:var(--amber);}
+  .b-offline{background:rgba(214,69,90,0.15); color:var(--red);}
+
+  /* ---- SCENARIO SELECTOR ---- */
+  .scenario-bar{
+    display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px;
+  }
+  .scenario-btn{
+    font-family:var(--mono); font-size:11.5px; padding:9px 14px; border-radius:7px;
+    border:1px solid var(--line); background:var(--panel-2); color:var(--muted);
+    cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:8px;
+  }
+  .scenario-btn:hover{border-color:var(--blue); color:var(--text);}
+  .scenario-btn.active{
+    background:rgba(91,141,239,0.12); border-color:var(--blue); color:var(--text);
+  }
+  .scenario-btn.running{border-color:var(--red); color:var(--red);}
+  .sdot{width:6px; height:6px; border-radius:50%; background:var(--muted);}
+  .scenario-btn.active .sdot{background:var(--blue);}
+  .scenario-btn.running .sdot{background:var(--red); animation:pulse 1s infinite;}
+
+  /* ---- LOG FEED ---- */
+  .feed{
+    height:340px; overflow-y:auto; display:flex; flex-direction:column-reverse;
+    font-family:var(--mono); font-size:12px;
+  }
+  .feed::-webkit-scrollbar{width:6px;}
+  .feed::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px;}
+  .log-row{
+    display:flex; gap:10px; padding:7px 4px; border-bottom:1px solid rgba(34,48,74,0.35);
+    animation:slideIn .3s ease;
+  }
+  @keyframes slideIn{from{opacity:0; transform:translateX(-6px);} to{opacity:1; transform:translateX(0);}}
+  .log-time{color:var(--muted); white-space:nowrap;}
+  .log-src{
+    white-space:nowrap; font-weight:600; padding:1px 6px; border-radius:3px; font-size:10.5px;
+    height:fit-content;
+  }
+  .log-msg{color:#C7D2E3; flex:1;}
+  .sev-info .log-src{background:rgba(91,141,239,0.15); color:var(--blue);}
+  .sev-warn .log-src{background:rgba(232,163,61,0.15); color:var(--amber);}
+  .sev-crit .log-src{background:rgba(214,69,90,0.15); color:var(--red);}
+
+  .empty-feed{
+    color:var(--muted); font-size:12.5px; text-align:center; padding:40px 10px; font-family:var(--sans);
+  }
+
+  /* ---- MANDO FLOW ---- */
+  .flow{display:flex; flex-direction:column; gap:0;}
+  .flow-node{
+    display:flex; align-items:center; gap:12px; padding:12px 14px;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px; margin-bottom:0;
+  }
+  .flow-arrow{
+    text-align:center; color:var(--line); font-size:16px; padding:2px 0; font-family:var(--mono);
+  }
+  .flow-idx{
+    font-family:var(--mono); font-size:11px; color:var(--blue); width:22px; flex-shrink:0;
+  }
+  .flow-node strong{font-size:13px; display:block;}
+  .flow-node span{font-size:11px; color:var(--muted);}
+
+  /* ---- NIVEL DETAIL ---- */
+  .nivel-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px;
+  }
+  .nivel-head{display:flex; align-items:baseline; gap:10px; margin-bottom:6px;}
+  .nivel-head .n{
+    font-family:var(--cond); font-size:13px; color:var(--blue); font-weight:700;
+  }
+  .nivel-head h4{font-family:var(--cond); font-size:18px; font-weight:600;}
+  .nivel-card p{font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:12px;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px;}
+  .chip{
+    font-family:var(--mono); font-size:10.5px; padding:4px 9px; border-radius:5px;
+    background:rgba(91,141,239,0.1); border:1px solid rgba(91,141,239,0.25); color:#A9C0EE;
+  }
+
+  .footnote{
+    margin-top:30px; padding:14px 16px; border:1px dashed var(--line); border-radius:8px;
+    font-size:11.5px; color:var(--muted); line-height:1.6;
+  }
+  .footnote b{color:#C7D2E3;}
+
+  /* ---- MAPA SANTIAGO ---- */
+  .map-shell{display:grid; grid-template-columns:1fr 290px; gap:16px;}
+  @media(max-width:1000px){.map-shell{grid-template-columns:1fr;}}
+  .map-wrap{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; position:relative; overflow:hidden;}
+  .map-filter-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;}
+  .map-filter-btn{font-family:var(--mono); font-size:10.5px; padding:5px 12px; border-radius:20px; border:1px solid var(--line); background:var(--panel-2); color:var(--muted); cursor:pointer; transition:all .15s;}
+  .map-filter-btn:hover{border-color:var(--blue); color:var(--text);}
+  .map-filter-btn.active{background:rgba(91,141,239,0.15); border-color:var(--blue); color:var(--text);}
+  .map-note{font-family:var(--mono); font-size:9px; color:var(--muted); margin-bottom:10px; opacity:0.7;}
+  .commune{cursor:pointer; transition:opacity .12s;}
+  .commune:hover{opacity:0.78;}
+  .commune-lbl{font-family:'Barlow Condensed',sans-serif; font-weight:600; font-size:10.5px; pointer-events:none; text-anchor:middle; dominant-baseline:central;}
+  .map-tooltip{position:absolute; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:12px 14px; pointer-events:none; opacity:0; transition:opacity .12s; min-width:195px; z-index:30; max-width:230px;}
+  .map-tooltip.show{opacity:1;}
+  .mtt-name{font-family:var(--cond); font-size:16px; font-weight:700; margin-bottom:8px; color:var(--text);}
+  .mtt-row{display:flex; justify-content:space-between; align-items:center; gap:14px; font-size:11px; padding:3px 0; border-bottom:1px solid rgba(34,48,74,0.4);}
+  .mtt-row:last-child{border:none;}
+  .mtt-label{color:var(--muted);}
+  .mtt-val{font-family:var(--mono); font-weight:600;}
+  .map-legend{display:flex; flex-direction:column; gap:5px;}
+  .map-legend-row{display:flex; align-items:center; gap:8px; font-size:11px;}
+  .map-legend-sw{width:13px; height:13px; border-radius:2px; flex-shrink:0;}
+  .map-ranking{list-style:none; display:flex; flex-direction:column; gap:5px;}
+  .map-rank-item{display:flex; align-items:center; gap:7px; font-size:11.5px; padding:4px 0; border-bottom:1px solid rgba(34,48,74,0.35);}
+  .map-rank-item:last-child{border:none;}
+  .map-rank-n{font-family:var(--mono); font-size:10px; color:var(--blue); width:18px; flex-shrink:0;}
+  .map-rank-bar-bg{flex:1; background:var(--panel-2); border-radius:2px; height:5px; overflow:hidden;}
+  .map-rank-bar{height:100%; border-radius:2px;}
+  .map-rank-v{font-family:var(--mono); font-size:10px; color:var(--muted); width:26px; text-align:right; flex-shrink:0;}
+  .map-kpi-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .map-kpi-mini{background:var(--panel-2); border:1px solid var(--line); border-radius:6px; padding:10px 12px;}
+  .map-kpi-mini .mv{font-family:var(--mono); font-size:17px; font-weight:700; line-height:1;}
+  .map-kpi-mini .ml{font-size:10px; color:var(--muted); margin-top:4px; line-height:1.3;}
+  .andes-lbl{font-family:'Barlow Condensed',sans-serif; font-size:9px; fill:#8593AA; font-weight:600; letter-spacing:1px; text-transform:uppercase;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">EMS</div>
+    <div class="brand-text">
+      <h1>Estado Mayor de Seguridad</h1>
+      <span>Centro de Fusión · Prototipo de simulación</span>
+    </div>
+  </div>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <div class="status-pill" style="cursor:pointer; gap:0; padding:3px; overflow:hidden;">
+      <span id="modeNacional" class="mode-btn active" onclick="setMode('nacional')">NACIONAL</span>
+      <span id="modeMunicipal" class="mode-btn" onclick="setMode('municipal')">MUNICIPAL</span>
+    </div>
+    <div class="status-pill"><div class="dot" id="globalDot"></div><span id="globalStatus">SISTEMA NOMINAL</span></div>
+    <div class="clock">SANTIAGO, CHILE<br><b id="clockTime">--:--:--</b></div>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="nav">
+    <div class="nav-label">Mando</div>
+    <div class="nav-item active" data-view="overview"><span class="nav-num">00</span>General</div>
+    <div class="nav-item" data-view="scenarios"><span class="nav-num">01</span>Simulación de escenarios</div>
+    <div class="nav-item" data-view="matrix"><span class="nav-num">02</span>Matriz de interoperabilidad</div>
+    <div class="nav-item" data-view="flow"><span class="nav-num">03</span>Flujo de mando</div>
+    <div class="nav-item" data-view="regiones"><span class="nav-num">05</span>Regiones <span style="font-family:var(--mono); font-size:8.5px; color:var(--green); margin-left:auto;">●DATO REAL</span></div>
+    <div class="nav-item" data-view="hotspots"><span class="nav-num">06</span>Puntos calientes</div>
+    <div class="nav-item" data-view="penal"><span class="nav-num">07</span>Población penal <span style="font-family:var(--mono); font-size:8.5px; color:var(--green); margin-left:auto;">●DATO REAL</span></div>
+    <div class="nav-item" data-view="mapa"><span class="nav-num">08</span>Mapa Santiago <span style="font-family:var(--mono); font-size:8.5px; color:var(--green); margin-left:auto;">●DATO REAL</span></div>
+    <div class="nav-label">Estructura (10 niveles)</div>
+    <div class="nav-item" data-view="niveles"><span class="nav-num">04</span>Niveles del EMS</div>
+  </div>
+
+  <div class="main">
+
+    <!-- OVERVIEW -->
+    <div class="view active" id="view-overview">
+      <h2 class="view-title">Panel general</h2>
+      <div class="readonly-banner" id="municipalBannerOverview" style="display:none;">
+        <span>🔒</span><div><b>Vista municipal.</b> Indicadores de contexto y mandato operativo son los mismos a nivel nacional; lo que cambia es el alcance de decisión, no la información disponible.</div>
+      </div>
+      <p class="view-sub"><b style="color:#C7D2E3">El problema no es falta de datos — es falta de interoperabilidad.</b> Chile es un Estado poderoso en información, pero esa información vive en sistemas que no se hablan entre sí. La solución estructural es la decisión política: el Presidente prioriza, asigna recursos y fuerza la conexión entre instituciones que ya existen.</p>
+
+      <div class="panel" style="margin-bottom:22px; border-color:rgba(91,141,239,0.35); background:linear-gradient(180deg, rgba(91,141,239,0.06), var(--panel));">
+        <h3 style="margin-bottom:8px;">Mandato operativo del EMS <small>dato real SAF 2025 · proxy por categoría</small></h3>
+        <div class="grid-2" style="gap:10px;">
+          <div class="kpi crit"><div class="kpi-val">39.628</div><div class="kpi-label">Delitos Ley de Drogas (proxy narcotráfico)</div></div>
+          <div class="kpi crit"><div class="kpi-val">213.883</div><div class="kpi-label">Delitos contra la Libertad e Intimidad (incluye secuestro, art. 141)</div></div>
+          <div class="kpi crit"><div class="kpi-val">42.887 + 3.719</div><div class="kpi-label">Fe Pública + Delitos Funcionarios (proxy corrupción)</div></div>
+          <div class="kpi crit"><div class="kpi-val">159.445</div><div class="kpi-label">Hechos de Relevancia Criminal (proxy crimen organizado — 86,5% imputado desconocido)</div></div>
+        </div>
+        <p style="margin-top:12px; margin-bottom:0; font-size:11.5px;">El SAF no codifica "crimen organizado" como tipo penal autónomo — estas son categorías agregadas más cercanas, no una medición oficial directa del fenómeno. <b style="color:#C7D2E3">Fuente: Boletín Estadístico Anual 2025, Ministerio Público (SAF), ene–dic 2025.</b></p>
+      </div>
+
+      <div class="panel" style="margin-bottom:22px;">
+        <h3 style="margin-bottom:8px;">Delitos y conductas en observación <small>perímetro extendido — no son el mandato directo del Centro de Fusión</small></h3>
+        <div class="grid-3" style="gap:10px;">
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Tráfico de migrantes y trata de personas</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Mercado en expansión, Macrozona Norte — ligado a narcotráfico y tráfico de armas</p>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Extorsión</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Expansión sostenida, vinculada a células de bandas transnacionales en el sur</p>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Receptación (mercado de reducción)</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Eslabón económico que sostiene al robo organizado</p>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Robo de cobre / abigeato</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Relevante en zonas mineras e industriales del norte y sur</p>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Usurpación y tala ilegal</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Vínculo con narcotráfico y extorsión en Macrozona Sur (recursos naturales)</p>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Contrabando de mercancías</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Junto al narcotráfico, principal actividad económica de organizaciones criminales</p>
+          </div>
+          <div style="background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:11px 13px;">
+            <b style="font-size:12.5px;">Robo de vehículos</b>
+            <p style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.5;">Persistente — presión creciente sobre autopistas urbanas y alta circulación</p>
+          </div>
+        </div>
+        <p style="margin-top:12px; margin-bottom:0; font-size:11px; color:var(--muted);">Fuente: Informe de Crimen Organizado 2025 (Fiscalía/UCOD), CESCRO, análisis territorial 2025–2026. Se monitorean por su conexión con los 4 fenómenos del mandato — no abren Centro de Fusión por sí solos, salvo escalamiento.</p>
+      </div>
+
+      <div class="nav-label" style="padding:0 0 8px;">Contexto — diagnóstico nacional 2025 <span style="color:var(--green)">●dato real</span></div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-val">1.917.477</div><div class="kpi-label">Casos ingresados, total nacional 2025</div></div>
+        <div class="kpi"><div class="kpi-val">1.998.019</div><div class="kpi-label">Delitos ingresados, total nacional 2025</div></div>
+        <div class="kpi warn"><div class="kpi-val">67,7%</div><div class="kpi-label">Delitos con imputado desconocido (1.312.187 de 1.998.019)</div></div>
+        <div class="kpi"><div class="kpi-val">94,3%</div><div class="kpi-label">Tasa de término de casos (1.883.094 / 1.917.477)</div></div>
+        <div class="kpi crit"><div class="kpi-val">190.000</div><div class="kpi-label">Lesiones ingresadas 2025</div></div>
+        <div class="kpi warn"><div class="kpi-val">51.773</div><div class="kpi-label">Delitos sexuales ingresados 2025</div></div>
+        <div class="kpi"><div class="kpi-val">3.555</div><div class="kpi-label">Homicidios ingresados 2025 (59,7% imputado conocido)</div></div>
+        <div class="kpi"><div class="kpi-val">316.985</div><div class="kpi-label">Robos + robos no violentos ingresados 2025</div></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <h3>Actividad de fondo <small id="ambientCount">en vivo</small></h3>
+        <div class="feed" id="ambientFeed" style="height:160px;"></div>
+      </div>
+
+      <div class="nav-label" style="padding:0 0 8px;">Indicadores judiciales y penitenciarios</div>
+      <div class="kpi-grid" style="margin-bottom:26px;">
+        <div class="kpi"><div class="kpi-val">86.698</div><div class="kpi-label">Medidas cautelares art. 155 dictadas 2025 (dato real, SAF) <span style="color:var(--green)">●</span></div></div>
+        <div class="kpi warn"><div class="kpi-val">27.089</div><div class="kpi-label">Prisiones preventivas otorgadas 2025 (dato real, SAF) <span style="color:var(--green)">●</span></div></div>
+        <div class="kpi" style="opacity:0.55;"><div class="kpi-val">—</div><div class="kpi-label">Excarcelaciones por tribunal <span style="color:var(--red)">●sin conector Gendarmería/PJUD</span></div></div>
+        <div class="kpi crit"><div class="kpi-val">155%</div><div class="kpi-label">Sobrepoblación promedio, muestra de 13 recintos Subsistema Cerrado (dato real, Gendarmería 31/05/2026) <span style="color:var(--green)">●</span></div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel" id="panelMunicipalScope" style="display:none;">
+          <h3>Vista Municipal — Alcance <small>consumo, no mando</small></h3>
+          <p style="font-size:13px; color:var(--muted); line-height:1.7;">
+            Esta instancia consume inteligencia del Centro de Fusión y reporta eventos de su territorio. <b style="color:var(--text)">No fija prioridad nacional, no redistribuye recursos y no decide activación de escenarios</b> — esa autoridad permanece en el Nivel Político (01), conforme al principio de mando centralizado del EMS.
+          </p>
+        </div>
+        <div class="panel hidden-municipal" id="panelNivelPolitico">
+          <h3>Nivel Político Nacional <small>solo decide — los asesores opinan</small></h3>
+          <ul class="org-list">
+            <li><span class="org-tag">PDR</span> Presidente — conducción, prioriza y distribuye recursos (art. 24 CPR)</li>
+            <li><span class="org-tag">MSP</span> Min. Seguridad Pública — delegado permanente, conduce el día a día</li>
+            <li><span class="org-tag">JUS</span> Min. Justicia — define el nuevo sistema carcelario</li>
+            <li><span class="org-tag">MP</span> Fiscal Nacional — persecución penal del crimen organizado</li>
+            <li><span class="org-tag">CGR</span> Contralora General — control de corrupción</li>
+          </ul>
+          <p style="font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.5;">
+            Interior, Defensa y Hacienda quedan fuera del núcleo decisional mientras no tengan una justificación tan directa como la de arriba — entran como ejecutores del Nivel Estratégico-Operacional, no como votos del Nivel Político.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Estado de simulación</h3>
+          <p style="font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:14px;">
+            No hay escenarios activos. Ve a <b style="color:var(--text)">Simulación de escenarios</b> para inyectar un evento de prueba y observar cómo se activarían los niveles del EMS y el flujo de información entre instituciones.
+          </p>
+          <div id="overviewQuickStatus" style="font-family:var(--mono); font-size:12px; color:var(--muted);">
+            ● Sin eventos activos
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCENARIOS -->
+    <div class="view" id="view-scenarios">
+      <h2 class="view-title">Simulación de escenarios</h2>
+      <p class="view-sub">Generador de eventos simulados para estresar el modelo de coordinación del EMS, acotado al mandato operativo: crimen organizado, narcotráfico, secuestro y corrupción. Los datos, nombres y cifras son ficticios.</p>
+
+      <div class="readonly-banner" id="municipalBannerScenarios" style="display:none;">
+        <span>🔒</span><div><b>Vista municipal — solo lectura.</b> Los escenarios los activa el Nivel Político/Estratégico-Operacional nacional. La comuna recibe el feed filtrado a su territorio, sin poder de inicio, detención ni redistribución de recursos.</div>
+      </div>
+
+      <div class="scenario-bar" id="scenarioBar"></div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Feed de eventos <small id="feedCount">0 eventos</small></h3>
+          <div class="feed" id="feed">
+            <div class="empty-feed">Selecciona un escenario arriba para iniciar la simulación.</div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Niveles EMS activados</h3>
+          <div id="activatedLevels" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MATRIX -->
+    <div class="view" id="view-matrix">
+      <h2 class="view-title">Matriz de interoperabilidad de bases de datos</h2>
+      <p class="view-sub">Estado simulado de homologación entre los sistemas que el capítulo identifica como necesarios de integrar. Refleja el problema central del diagnóstico: ausencia de interoperatividad real entre instituciones.</p>
+
+      <div class="panel">
+        <table id="matrixTable">
+          <thead>
+            <tr><th>Institución / Base</th><th>Dominio</th><th>Estado de integración</th><th>Latencia simulada</th></tr>
+          </thead>
+          <tbody id="matrixBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- FLOW -->
+    <div class="view" id="view-flow">
+      <h2 class="view-title">Flujo de mando</h2>
+      <p class="view-sub">Cadena de decisión y de información tal como la define el capítulo: desde la autoridad política hasta el Centro de Fusión de Inteligencia Criminal.</p>
+      <div class="panel" style="max-width:560px;">
+        <div class="flow" id="flowChain"></div>
+      </div>
+    </div>
+
+    <!-- REGIONES -->
+    <div class="view" id="view-regiones">
+      <h2 class="view-title">Regiones — dato real 2025 <span style="color:var(--green); font-size:14px;">●</span></h2>
+      <p class="view-sub">Casos ingresados y terminados por región, Ministerio Público, año 2025. Fuente: Boletín Estadístico Anual 2025 (SAF). Esta es la base con la que la <b style="color:#C7D2E3">vista municipal/regional</b> debería operar — consumo de inteligencia de su propio territorio, sin autoridad de redistribución nacional.</p>
+
+      <div class="panel" style="margin-bottom:20px; border-color:rgba(232,163,61,0.4); background:linear-gradient(180deg, rgba(232,163,61,0.05), var(--panel));">
+        <h3 style="margin-bottom:8px;">Cruce Fiscalía vs. Defensoría Penal Pública <small>la brecha de interoperabilidad, en datos reales</small></h3>
+        <p style="font-size:12.5px; color:#E8C490; margin-bottom:12px; line-height:1.6;">
+          Ambas fuentes son oficiales, públicas y describen el mismo universo de causas — pero no son directamente cruzables sin normalización previa. Esto es exactamente el problema diagnosticado en Track 1: no falta el dato, falta el protocolo común.
+        </p>
+        <table>
+          <thead><tr><th>Dimensión</th><th>Ministerio Público (Fiscalía)</th><th>Defensoría Penal Pública</th><th>Brecha</th></tr></thead>
+          <tbody>
+            <tr><td>Período reportado</td><td style="font-family:var(--mono)">2025 (ene–dic)</td><td style="font-family:var(--mono)">2024</td><td><span class="badge b-offline">DESFASE 1 AÑO</span></td></tr>
+            <tr><td>Unidad de medida</td><td style="font-family:var(--mono)">Casos / Delitos</td><td style="font-family:var(--mono)">Imputados / Delitos</td><td><span class="badge b-partial">UNIDADES DISTINTAS</span></td></tr>
+            <tr><td>Agrupación Región Metropolitana</td><td style="font-family:var(--mono)">4 zonas (Centro Norte, Oriente, Occidente, Sur)</td><td style="font-family:var(--mono)">2 zonas (Norte, Sur)</td><td><span class="badge b-offline">GEOGRAFÍA NO COMPATIBLE</span></td></tr>
+            <tr><td>Total nacional (universo comparable)</td><td style="font-family:var(--mono)">1.998.019 delitos (2025)</td><td style="font-family:var(--mono)">338.419 delitos (2024)</td><td><span class="badge b-partial">REQUIERE NORMALIZACIÓN</span></td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:11.5px; color:var(--muted); margin-top:10px; margin-bottom:0;">Fuente Defensoría: BD_SIGDP, Power BI Estadísticas 2024. Cruzar ambas bases en el Centro de Fusión exige homologar período, unidad de conteo y geografía — exactamente el trabajo de interoperabilidad que un decreto presidencial debe mandatar, no improvisar caso a caso.</p>
+      </div>
+
+      <div class="panel">
+        <table>
+          <thead><tr><th>Región</th><th>Casos ingresados</th><th>% nacional</th><th>Casos terminados</th><th>Tasa de término</th></tr></thead>
+          <tbody id="regionesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel" style="margin-top:20px;">
+        <h3>Defensoría Penal Pública — imputados por región <small>2024 · dato real, sin normalizar contra Fiscalía</small></h3>
+        <table>
+          <thead><tr><th>Región</th><th>Imputados ingresados</th><th>Imputados terminados</th><th>Tasa de término</th></tr></thead>
+          <tbody id="defensoriaBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- HOTSPOTS -->
+    <div class="view" id="view-hotspots">
+      <h2 class="view-title">Puntos calientes de criminalidad</h2>
+      <p class="view-sub">Estado estructural de concentración territorial del delito — no son eventos puntuales como los escenarios, sino zonas de riesgo persistente. Fuente: Informe de Crimen Organizado 2025 (Fiscalía/UCOD), Indicador Nacional de Crimen Organizado (CESCRO), análisis territorial 2025–2026.</p>
+
+      <div class="panel" style="margin-bottom:18px;">
+        <h3>Intensidad por macrozona</h3>
+        <div id="macrozonaBars" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Top 10 nacional <small>territorios de riesgo estructural</small></h3>
+          <ul class="org-list" id="hotspotsList"></ul>
+        </div>
+        <div class="panel">
+          <h3>Detalle — Región Metropolitana / Santiago</h3>
+          <ul class="org-list">
+            <li><span class="org-tag" style="background:rgba(214,69,90,0.18); color:var(--red);">1°</span> Santiago Centro — mayor frecuencia ponderada de crimen organizado del país</li>
+            <li><span class="org-tag">2°</span> Puente Alto — microtráfico y conflictividad barrial sostenida</li>
+            <li><span class="org-tag">3°</span> RM Sur / RM Occidente — ejes de robo de vehículos y receptación</li>
+            <li><span class="org-tag">4°</span> Corredores de autopistas urbanas — robo de vehículos en movimiento</li>
+          </ul>
+          <p style="font-size:11.5px; color:var(--muted); margin-top:12px; line-height:1.6;">Fuente: Indicador Nacional de Crimen Organizado, CESCRO 2025–2026.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- POBLACIÓN PENAL -->
+    <div class="view" id="view-penal">
+      <h2 class="view-title">Población penal — Subsistema Cerrado <span style="color:var(--green); font-size:14px;">●</span></h2>
+      <p class="view-sub">Ocupación real vs. capacidad oficial, corte 31/05/2026. Fuente: Gendarmería de Chile (<code style="font-family:var(--mono); font-size:11px;">est_general_20260531.csv</code>). Universo: 13 recintos del Subsistema Cerrado con capacidad oficial reportada (concesionados + principales tradicionales) — no es el total nacional de 90+ establecimientos, ya que la mayoría de los recintos tradicionales pequeños no reportan capacidad en este corte.</p>
+
+      <div class="kpi-grid">
+        <div class="kpi crit"><div class="kpi-val">155%</div><div class="kpi-label">Sobrepoblación promedio (muestra de 13 recintos)</div></div>
+        <div class="kpi"><div class="kpi-val">38.638</div><div class="kpi-label">Población ocupada (Condenados + Imputados + Detenidos + Falta + Expulsión)</div></div>
+        <div class="kpi"><div class="kpi-val">24.877</div><div class="kpi-label">Capacidad oficial agregada de la muestra</div></div>
+        <div class="kpi crit"><div class="kpi-val">284%</div><div class="kpi-label">Peor caso: C.D.P. Santiago Sur</div></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <h3>Ranking de hacinamiento <small>ocupación / capacidad oficial</small></h3>
+        <table>
+          <thead><tr><th>Establecimiento</th><th>Administración</th><th>Ocupación</th><th>Capacidad</th><th>Hacinamiento</th></tr></thead>
+          <tbody id="penalBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px; border-color:rgba(91,141,239,0.35); background:linear-gradient(180deg, rgba(91,141,239,0.05), var(--panel));">
+        <h3 style="margin-bottom:8px;">Subsistema Abierto — penas sustitutivas <small>contexto, mismo corte 31/05/2026</small></h3>
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px; line-height:1.6;">
+          Personas bajo penas sustitutivas a la reclusión (Ley N°20.603) en libertad, sin ocupar cupo carcelario. No compite por capacidad física, así que se muestra separado del hacinamiento de arriba — pero es la otra cara del mismo sistema: cuanto más se usa el Subsistema Abierto, menos presión recibe el Cerrado.
+        </p>
+        <table>
+          <thead><tr><th>Modalidad</th><th>Población nacional</th><th>% del total identificado</th></tr></thead>
+          <tbody id="abiertoBody"></tbody>
+        </table>
+        <p style="font-size:11px; color:var(--muted); margin-top:10px; margin-bottom:0;">Cobertura parcial: se agregaron a nivel nacional las 3 modalidades de mayor volumen (Libertad Vigilada por Pena Sustitutiva, Remisión Condicional, P.S.B.C. por Pena Sustitutiva). El corte también incluye otras modalidades menores —reclusión parcial nocturna/diurna/fin de semana en sus variantes, P.S.B.C. por no pago de multa, libertad vigilada del adulto, libertad vigilada por interrupción de la pena/pena mixta— no agregadas individualmente aquí por volumen de filas; quedan disponibles en el CSV original para un próximo corte.</p>
+      </div>
+
+      <div class="panel" style="border-color:rgba(214,69,90,0.35); background:linear-gradient(180deg, rgba(214,69,90,0.05), var(--panel));">
+        <h3 style="margin-bottom:8px;">Brecha pendiente <small>lo que el CSV de Gendarmería no resuelve</small></h3>
+        <p style="font-size:12.5px; color:var(--muted); line-height:1.7; margin-bottom:0;">
+          El corte de Gendarmería entrega <b style="color:#C7D2E3">stock</b> (cuántas personas hay hoy por régimen y establecimiento), no <b style="color:#C7D2E3">flujo</b>. Para construir "Ingresos / Egresos por cárcel" se necesita una serie temporal diaria o mensual, que este archivo no trae. Para "Excarcelaciones por tribunal" se necesita cruzar contra resoluciones del Poder Judicial — fuente distinta, sin conector hoy. Ambas siguen marcadas como pendientes en el panel general; este corte solo permite calcular <b style="color:#C7D2E3">hacinamiento</b>, que es nuevo en el dashboard.
+        </p>
+      </div>
+    </div>
+
+    <!-- MAPA SANTIAGO -->
+    <div class="view" id="view-mapa">
+      <h2 class="view-title">Mapa Santiago — intensidad territorial <span style="color:var(--green); font-size:14px;">●</span></h2>
+      <p class="view-sub">Distribución de indicadores de seguridad por comuna del Gran Santiago. Fuente: CESCRO 2025–2026, Informe Crimen Organizado 2025 (UCOD/Fiscalía), Gendarmería 31/05/2026. <span style="color:var(--muted)">Mapa esquemático — posiciones aproximadas para visualización operativa.</span></p>
+
+      <div class="map-shell">
+        <!-- SVG MAP -->
+        <div class="map-wrap">
+          <div class="map-filter-row">
+            <span style="font-family:var(--mono); font-size:10px; color:var(--muted); margin-right:4px;">INDICADOR:</span>
+            <div class="map-filter-btn active" onclick="setMapIndicator('crime',this)">Crimen organizado</div>
+            <div class="map-filter-btn" onclick="setMapIndicator('narco',this)">Narcotráfico</div>
+            <div class="map-filter-btn" onclick="setMapIndicator('hac',this)">Hacinamiento penal</div>
+          </div>
+          <div class="map-note">⚠ Esquemático — no shapefile. Para cartografía exacta se requieren archivos de límites comunales INE.</div>
+          <svg id="mapSvg" viewBox="0 0 580 645" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;">
+            <rect x="554" y="0" width="26" height="645" fill="rgba(91,141,239,0.05)"/>
+            <text class="andes-lbl" x="567" y="320" transform="rotate(90,567,320)">CORDILLERA</text>
+            <text class="andes-lbl" x="14" y="22" style="letter-spacing:0; font-size:10px; fill:#5B8DEF;">N ↑</text>
+            <g id="communeGroup"></g>
+          </svg>
+          <div class="map-tooltip" id="mapTooltip"></div>
+        </div>
+
+        <!-- SIDEBAR -->
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <!-- KPIs -->
+          <div class="panel">
+            <h3 style="margin-bottom:10px;">Resumen Gran Santiago</h3>
+            <div class="map-kpi-grid">
+              <div class="map-kpi-mini"><div class="mv" style="color:var(--red)">98</div><div class="ml">Índice máx — Santiago Centro (CO)</div></div>
+              <div class="map-kpi-mini"><div class="mv" style="color:var(--amber)">6</div><div class="ml">Comunas zona crítica (>70)</div></div>
+              <div class="map-kpi-mini"><div class="mv">30</div><div class="ml">Comunas mapeadas</div></div>
+              <div class="map-kpi-mini"><div class="mv" style="color:var(--red)">284%</div><div class="ml">Hacinamiento penal — C.D.P. Santiago Sur</div></div>
+            </div>
+          </div>
+          <!-- Legend -->
+          <div class="panel">
+            <h3 style="margin-bottom:10px;">Escala de intensidad</h3>
+            <div class="map-legend">
+              <div class="map-legend-row"><div class="map-legend-sw" style="background:#D6455A"></div><span><b>Crítico</b> — 80–100</span></div>
+              <div class="map-legend-row"><div class="map-legend-sw" style="background:#D4824A"></div><span><b>Alto</b> — 60–79</span></div>
+              <div class="map-legend-row"><div class="map-legend-sw" style="background:#E8A33D"></div><span><b>Medio</b> — 40–59</span></div>
+              <div class="map-legend-row"><div class="map-legend-sw" style="background:#3FA796"></div><span><b>Bajo</b> — 0–39</span></div>
+            </div>
+          </div>
+          <!-- Ranking -->
+          <div class="panel">
+            <h3 style="margin-bottom:10px;">Top 10 comunas <small id="mapRankLabel">— CO</small></h3>
+            <ul class="map-ranking" id="mapRankingList"></ul>
+          </div>
+          <!-- Alerta -->
+          <div class="panel" style="border-color:rgba(214,69,90,0.4); background:linear-gradient(180deg,rgba(214,69,90,0.05),var(--panel));">
+            <h3 style="margin-bottom:8px; color:var(--red);">Alerta estructural</h3>
+            <p style="font-size:11.5px; color:var(--muted); line-height:1.6;">
+              <b style="color:var(--text)">Santiago Centro</b> lidera el índice nacional de crimen organizado (98/100). <b style="color:var(--text)">Puente Alto y La Pintana</b> encabezan la zona sur. La macrozona sur-poniente (Lo Espejo, El Bosque, San Ramón) concentra el mayor riesgo de violencia barrial sin infraestructura de inteligencia consolidada.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NIVELES -->
+    <div class="view" id="view-niveles">
+
+      <h2 class="view-title">Estructura del EMS — 10 niveles</h2>
+      <p class="view-sub">Lectura operativa de la estructura propuesta en el capítulo, organizada como módulos del sistema.</p>
+      <div id="nivelesList"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ===================== AMBIENT BACKGROUND ACTIVITY ===================== */
+const ambientPool = [
+  ['Carabineros','info','Patrullaje preventivo completado, sector Providencia — sin novedad'],
+  ['RCI','info','Sincronización de registro de identidad completada — 99,2% de cobertura'],
+  ['PDI','info','Cierre de turno, Brigada de Investigación Criminal Santiago Centro'],
+  ['SII','info','Actualización nocturna de base tributaria completada'],
+  ['Centro de Fusión','info','Barrido de rutina sobre bases de detenidos — sin coincidencias nuevas'],
+  ['UAF','info','Procesamiento de reportes de operación sospechosa del día — 38 ingresados'],
+  ['DIRECTEMAR','info','Reporte de tráfico marítimo, borde costero norte — condiciones nominales'],
+  ['Gendarmería','info','Conteo de población penal actualizado — sin variación significativa'],
+  ['ANI','info','Actualización de inteligencia de contexto regional — sin alertas'],
+  ['Nivel Regional','info','Reporte territorial diario recibido — 12 de 16 regiones al día'],
+  ['Min. Público','info','Audiencias de formalización del día concluidas — 7 causas'],
+  ['CMF','info','Verificación de reportes de mercado financiero — sin irregularidades'],
+];
+let ambientCounter = 0;
+function pushAmbient(){
+  const feed = document.getElementById('ambientFeed');
+  if(!feed) return;
+  const [src, sev, msg] = ambientPool[Math.floor(Math.random()*ambientPool.length)];
+  const row = document.createElement('div');
+  row.className = `log-row sev-${sev}`;
+  const time = new Date().toLocaleTimeString('es-CL', {hour12:false});
+  row.innerHTML = `<span class="log-time">${time}</span><span class="log-src">${src}</span><span class="log-msg">${msg}</span>`;
+  feed.appendChild(row);
+  while(feed.children.length > 6) feed.removeChild(feed.firstChild);
+  feed.scrollTop = feed.scrollHeight;
+  ambientCounter++;
+  const ac = document.getElementById('ambientCount');
+  if(ac) ac.textContent = `${ambientCounter} eventos rutinarios registrados`;
+}
+setInterval(pushAmbient, 3200);
+pushAmbient();
+
+/* ===================== MATRIX: LIVE LATENCY FLICKER ===================== */
+function flickerMatrix(){
+  document.querySelectorAll('#matrixTable tbody tr').forEach(row=>{
+    const latCell = row.children[3];
+    if(!latCell || latCell.textContent.trim() === '—') return;
+    const base = parseInt(latCell.textContent) || 150;
+    const jitter = base + Math.floor(Math.random()*40 - 20);
+    latCell.textContent = `${Math.max(40,jitter)}ms`;
+  });
+}
+setInterval(flickerMatrix, 2500);
+
+/* ===================== FLOW: ACTIVITY PULSE ===================== */
+function pulseFlow(){
+  const nodes = document.querySelectorAll('#flowChain .flow-node');
+  if(!nodes.length) return;
+  const idx = Math.floor(Math.random()*nodes.length);
+  nodes.forEach(n=> n.style.borderColor = 'var(--line)');
+  nodes[idx].style.borderColor = 'var(--blue)';
+  nodes[idx].style.transition = 'border-color .4s';
+  let badge = nodes[idx].querySelector('.flow-pulse');
+  if(!badge){
+    badge = document.createElement('span');
+    badge.className = 'flow-pulse';
+    badge.style.cssText = 'margin-left:auto; font-family:var(--mono); font-size:9.5px; color:var(--blue);';
+    nodes[idx].appendChild(badge);
+  }
+  badge.textContent = '● sincronizado ' + new Date().toLocaleTimeString('es-CL',{hour12:false});
+  setTimeout(()=>{ if(badge) badge.remove(); }, 2200);
+}
+setInterval(pulseFlow, 1800);
+
+/* ===================== MODE: NACIONAL / MUNICIPAL ===================== */
+let currentMode = 'nacional';
+function setMode(mode){
+  currentMode = mode;
+  document.getElementById('modeNacional').classList.toggle('active', mode === 'nacional');
+  document.getElementById('modeMunicipal').classList.toggle('active', mode === 'municipal');
+
+  document.querySelectorAll('.hidden-municipal').forEach(el=>{
+    el.style.display = (mode === 'municipal') ? 'none' : '';
+  });
+  document.getElementById('panelMunicipalScope').style.display = (mode === 'municipal') ? '' : 'none';
+  document.getElementById('municipalBannerOverview').style.display = (mode === 'municipal') ? '' : 'none';
+  document.getElementById('municipalBannerScenarios').style.display = (mode === 'municipal') ? '' : 'none';
+
+  // Scenario buttons: municipal mode is read-only — cannot initiate scenarios
+  document.querySelectorAll('.scenario-btn').forEach(b=>{
+    if(mode === 'municipal'){
+      b.style.opacity = '0.45';
+      b.style.cursor = 'not-allowed';
+      b.title = 'Solo el Nivel Político/Estratégico-Operacional puede activar escenarios';
+    } else {
+      b.style.opacity = '';
+      b.style.cursor = 'pointer';
+      b.title = '';
+    }
+  });
+}
+
+/* ===================== CLOCK ===================== */
+function tick(){
+  const d = new Date();
+  document.getElementById('clockTime').textContent = d.toLocaleTimeString('es-CL', {hour12:false});
+}
+setInterval(tick, 1000); tick();
+
+/* ===================== NAV ===================== */
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('view-'+item.dataset.view).classList.add('active');
+  });
+});
+
+/* ===================== DATA: PUNTOS CALIENTES (real, fuentes citadas) ===================== */
+const macrozonas = [
+  {n:'Macrozona Norte', desc:'Frontera, migración, narcotráfico, contrabando', val:78},
+  {n:'Macrozona Centro', desc:'Mayor densidad criminal del país — puertos San Antonio/Valparaíso', val:95},
+  {n:'Macrozona Sur', desc:'Bandas transnacionales, narcotráfico, recursos naturales', val:62},
+  {n:'Macrozona Austral', desc:'Baja prevalencia, alta vulnerabilidad aduanera', val:18},
+];
+const macrozonaBars = document.getElementById('macrozonaBars');
+macrozonas.forEach(m=>{
+  macrozonaBars.innerHTML += `
+    <div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+        <span><b style="color:var(--text)">${m.n}</b> <span style="color:var(--muted)">— ${m.desc}</span></span>
+        <span style="font-family:var(--mono); color:var(--muted)">${m.val}/100</span>
+      </div>
+      <div style="background:var(--panel-2); border-radius:4px; height:8px; overflow:hidden;">
+        <div style="width:${m.val}%; height:100%; background:linear-gradient(90deg, var(--amber), var(--red));"></div>
+      </div>
+    </div>`;
+});
+
+const hotspots = [
+  {n:'Santiago (comuna)', t:'1° nacional — crimen organizado, frecuencia ponderada 1.210 delitos'},
+  {n:'Colchane (Tarapacá)', t:'Mayor tasa ponderada del país — cruce fronterizo crítico'},
+  {n:'Puerto de San Antonio', t:'Punto crítico de tráfico internacional de narcóticos'},
+  {n:'Puerto de Valparaíso', t:'Punto crítico de tráfico internacional'},
+  {n:'Iquique', t:'Sectores mayoristas y zona portuaria — contrabando'},
+  {n:'Alto Hospicio', t:'Fuerte aumento de robos con violencia'},
+  {n:'Puente Alto (RM)', t:'Microtráfico y conflictividad barrial'},
+  {n:'Arica', t:'Zona crítica por cercanía a frontera norte'},
+  {n:'Macrozona Sur (Araucanía/Biobío)', t:'Bandas transnacionales — narco, extorsión, recursos naturales'},
+  {n:'Antofagasta', t:'Ejes céntricos densamente poblados, alta concentración delictual'},
+];
+const hotspotsList = document.getElementById('hotspotsList');
+hotspots.forEach((h,i)=>{
+  hotspotsList.innerHTML += `<li><span class="org-tag" style="background:rgba(214,69,90,0.18); color:var(--red);">${i+1}°</span> <b>${h.n}</b> — <span style="color:var(--muted)">${h.t}</span></li>`;
+});
+
+/* ===================== DATA: REGIONES (REAL — Boletín Anual 2025, Ministerio Público) ===================== */
+const regionesData = [
+  {n:'Tarapacá (I)', ing:38921, term:43480},
+  {n:'Antofagasta (II)', ing:67928, term:57890},
+  {n:'Atacama (III)', ing:33693, term:33799},
+  {n:'Coquimbo (IV)', ing:84672, term:90558},
+  {n:'Valparaíso (V)', ing:206594, term:197211},
+  {n:"O'Higgins (VI)", ing:94272, term:91942},
+  {n:'Maule (VII)', ing:100920, term:96950},
+  {n:'Biobío (VIII)', ing:151764, term:149825},
+  {n:'Araucanía (IX)', ing:95791, term:92419},
+  {n:'Los Lagos (X)', ing:93794, term:94170},
+  {n:'Aysén (XI)', ing:11835, term:11523},
+  {n:'Magallanes (XII)', ing:14859, term:14671},
+  {n:'Los Ríos (XIV)', ing:40739, term:39962},
+  {n:'Arica y Parinacota (XV)', ing:29693, term:30374},
+  {n:'Ñuble (XVI)', ing:49392, term:44741},
+  {n:'RM Centro Norte', ing:267875, term:272559},
+  {n:'RM Oriente', ing:200408, term:200357},
+  {n:'RM Occidente', ing:170448, term:165917},
+  {n:'RM Sur', ing:163879, term:154746},
+];
+const TOTAL_NACIONAL_CASOS = 1917477;
+const regionesBody = document.getElementById('regionesBody');
+regionesData.forEach(r=>{
+  const pct = ((r.ing / TOTAL_NACIONAL_CASOS) * 100).toFixed(1);
+  const tasa = ((r.term / r.ing) * 100).toFixed(1);
+  regionesBody.innerHTML += `<tr><td>${r.n}</td><td style="font-family:var(--mono)">${r.ing.toLocaleString('es-CL')}</td><td style="color:var(--muted); font-family:var(--mono)">${pct}%</td><td style="font-family:var(--mono)">${r.term.toLocaleString('es-CL')}</td><td style="font-family:var(--mono); color:${tasa>=100?'var(--green)':'var(--amber)'}">${tasa}%</td></tr>`;
+});
+regionesBody.innerHTML += `<tr style="border-top:1px solid var(--line);"><td><b>TOTAL NACIONAL</b></td><td style="font-family:var(--mono)"><b>1.917.477</b></td><td style="font-family:var(--mono)">100%</td><td style="font-family:var(--mono)"><b>1.883.094</b></td><td style="font-family:var(--mono)">98,2%</td></tr>`;
+
+/* ===================== DATA: DEFENSORÍA PENAL PÚBLICA (REAL — BD_SIGDP, 2024) ===================== */
+const defensoriaData = [
+  {n:'Arica y Parinacota', ing:6732, term:6538},
+  {n:'Tarapacá', ing:8382, term:10186},
+  {n:'Antofagasta', ing:11577, term:12868},
+  {n:'Atacama', ing:6761, term:7516},
+  {n:'Coquimbo', ing:13024, term:13385},
+  {n:'Valparaíso', ing:29054, term:32942},
+  {n:"O'Higgins", ing:20774, term:19589},
+  {n:'Maule', ing:14629, term:15884},
+  {n:'Ñuble', ing:8436, term:8668},
+  {n:'Biobío', ing:22439, term:22874},
+  {n:'La Araucanía', ing:19334, term:19129},
+  {n:'Los Ríos', ing:9841, term:9612},
+  {n:'Los Lagos', ing:19555, term:19653},
+  {n:'Aysén', ing:2985, term:3503},
+  {n:'Magallanes y Antártica', ing:2782, term:3275},
+  {n:'Metropolitana Norte', ing:41253, term:45503},
+  {n:'Metropolitana Sur', ing:43301, term:46742},
+];
+const defensoriaBody = document.getElementById('defensoriaBody');
+defensoriaData.forEach(r=>{
+  const tasa = ((r.term / r.ing) * 100).toFixed(1);
+  defensoriaBody.innerHTML += `<tr><td>${r.n}</td><td style="font-family:var(--mono)">${r.ing.toLocaleString('es-CL')}</td><td style="font-family:var(--mono)">${r.term.toLocaleString('es-CL')}</td><td style="font-family:var(--mono); color:${tasa>=100?'var(--green)':'var(--amber)'}">${tasa}%</td></tr>`;
+});
+defensoriaBody.innerHTML += `<tr style="border-top:1px solid var(--line);"><td><b>TOTAL NACIONAL</b></td><td style="font-family:var(--mono)"><b>280.859</b></td><td style="font-family:var(--mono)"><b>297.867</b></td><td style="font-family:var(--mono)">106,1%</td></tr>`;
+
+/* ===================== DATA: MATRIX ===================== */
+const matrixData = [
+  {n:'Carabineros de Chile — Inteligencia', d:'Orden público / inteligencia', s:'online', lat:'120ms'},
+  {n:'PDI — Jefatura Nacional de Inteligencia', d:'Investigación criminal', s:'online', lat:'140ms'},
+  {n:'Ministerio Público (SAF)', d:'Persecución penal', s:'partial', lat:'310ms'},
+  {n:'Gendarmería de Chile', d:'Sistema penitenciario', s:'partial', lat:'480ms'},
+  {n:'Servicio Nacional de Migraciones (SM)', d:'Control migratorio', s:'partial', lat:'520ms'},
+  {n:'Servicio Nacional de Aduanas (SNA)', d:'Fronteras / comercio', s:'online', lat:'210ms'},
+  {n:'DIRECTEMAR', d:'Borde costero / marítimo', s:'online', lat:'190ms'},
+  {n:'Registro Civil e Identificación (RCI)', d:'Identidad', s:'online', lat:'95ms'},
+  {n:'Servicio de Impuestos Internos (SII)', d:'Tributario', s:'offline', lat:'—'},
+  {n:'Unidad de Análisis Financiero (UAF)', d:'Lavado de activos', s:'partial', lat:'640ms'},
+  {n:'Comisión para el Mercado Financiero (CMF)', d:'Mercado financiero', s:'offline', lat:'—'},
+  {n:'Agencia Nacional de Inteligencia (ANI)', d:'Inteligencia de Estado', s:'online', lat:'160ms'},
+  {n:'Dir. Gral. de Movilización Nacional (armas)', d:'Control de armas', s:'partial', lat:'400ms'},
+  {n:'Servicio Médico Legal — Base ADN', d:'Forense', s:'partial', lat:'350ms'},
+  {n:'Servicio Nacional de Menores', d:'Delincuencia juvenil', s:'offline', lat:'—'},
+];
+const matrixBody = document.getElementById('matrixBody');
+function badge(s){
+  const map = {online:['ONLINE','b-online'], partial:['PARCIAL','b-partial'], offline:['SIN CONEXIÓN','b-offline']};
+  const [label, cls] = map[s];
+  return `<span class="badge ${cls}"><span class="sdot" style="background:currentColor;width:5px;height:5px;border-radius:50%;"></span>${label}</span>`;
+}
+matrixData.forEach(row=>{
+  matrixBody.innerHTML += `<tr><td>${row.n}</td><td style="color:var(--muted)">${row.d}</td><td>${badge(row.s)}</td><td style="font-family:var(--mono); color:var(--muted)">${row.lat}</td></tr>`;
+});
+
+/* ===================== DATA: FLOW ===================== */
+const flowChain = [
+  {t:'Presidente de la República', s:'Conducción política — atribuciones art. 24 CPR'},
+  {t:'Ministro de Seguridad Pública', s:'Delegado permanente, dirige el EMS día a día'},
+  {t:'Nivel Estratégico-Operacional', s:'Traduce orientación política en dirección operativa'},
+  {t:'Centro de Fusión de Inteligencia Criminal y Anticorrupción', s:'Operación 24/7 — analistas senior por dominio'},
+  {t:'Instituciones ejecutoras', s:'Carabineros · PDI · Gendarmería · Ministerio Público'},
+];
+const flowEl = document.getElementById('flowChain');
+flowChain.forEach((f,i)=>{
+  flowEl.innerHTML += `
+    <div class="flow-node"><div class="flow-idx">${String(i+1).padStart(2,'0')}</div><div><strong>${f.t}</strong><span>${f.s}</span></div></div>
+    ${i < flowChain.length-1 ? '<div class="flow-arrow">↓</div>' : ''}
+  `;
+});
+
+/* ===================== DATA: NIVELES ===================== */
+const niveles = [
+  {n:'01', t:'Nivel Político Nacional', d:'Máxima instancia de decisión. El Presidente prioriza, asigna recursos y resuelve urgencias legislativas. Cada miembro está aquí por una razón directa, no por costumbre: Min. Justicia define el nuevo sistema carcelario, Fiscal Nacional conduce la persecución penal, Contraloría controla la corrupción. Los asesores (Ronald y similares) opinan, no votan ni deciden.', chips:['PDR — decide y prioriza','Min. Seguridad Pública — conduce','Min. Justicia — sistema carcelario','Fiscal Nacional — persecución penal','Contraloría — corrupción','Asesores — voz sin voto']},
+  {n:'02', t:'Nivel Estratégico-Operacional', d:'Da forma operativa a las orientaciones políticas. Coordinación permanente liderada por el Ministerio de Seguridad Pública.', chips:['ANI','Carabineros','PDI','EMCO/FFAA','Gendarmería','RCI','SII','TGR','UAF','CMF','SNA','DGAC']},
+  {n:'03', t:'Inteligencia — Crimen Organizado y Corrupción', d:'Centro de Fusión 24/7. Mandato acotado a 4 fenómenos de alta complejidad y conexión transnacional: crimen organizado, narcotráfico, secuestro y corrupción. No absorbe el resto del diagnóstico de contexto (percepción, hacinamiento, homicidios generales) — eso se monitorea, no se opera desde acá.', chips:['Bases en línea','Banco unificado de delitos','ADN criminal','Órdenes de detención pendientes','Mandato acotado, no genérico']},
+  {n:'04', t:'Análisis Económico', d:'Observatorio del gasto público en seguridad (Gobierno, regiones, municipios) y del costo privado de la delincuencia (~2% PIB).', chips:['Trazabilidad de gasto','MOP','Gobiernos Regionales']},
+  {n:'05', t:'Tecnología e IA', d:'Estandariza adquisiciones tecnológicas para garantizar interoperabilidad entre todos los organismos.', chips:['Conectividad','IA','Compatibilidad de sistemas']},
+  {n:'06', t:'Estudios', d:'Mirada externa y crítica sobre infraestructura penitenciaria, dotación policial y desempeño institucional.', chips:['Planificación territorial','RR.HH.','Evaluación de resultados']},
+  {n:'07', t:'Área Legislativa', d:'Ordena la agenda parlamentaria en torno a las prioridades del Nivel Político, vía SEGPRES.', chips:['SEGPRES','Urgencias legislativas']},
+  {n:'08', t:'Gobiernos Regionales y Municipios', d:'No es una réplica autónoma del Estado Mayor. Municipios y gobiernos regionales consumen inteligencia del Centro de Fusión y reportan eventos locales — pero no fijan prioridad nacional ni redistribuyen recursos. Esa autoridad permanece centralizada en el Nivel Político (01). Evita 345 estados mayores comunales sin mando.', chips:['Consumo de inteligencia','Reporte local','Sin autoridad de mando','Sin redistribución de recursos']},
+  {n:'09', t:'Sector Privado', d:'Integra 15.355 cámaras privadas, 271 centros de investigación y la red municipal (4.240 cámaras, 92 comunas, 77 drones).', chips:['Cámaras privadas','Cámaras municipales','Corrección de inequidad territorial']},
+  {n:'10', t:'Comunicaciones', d:'Informa con ecuanimidad los logros y la realidad del fenómeno criminal, sin censura ni instrumentalización.', chips:['Vocería unificada','Percepción ciudadana']},
+];
+const nivelesList = document.getElementById('nivelesList');
+niveles.forEach(nv=>{
+  nivelesList.innerHTML += `
+    <div class="nivel-card">
+      <div class="nivel-head"><span class="n">${nv.n}</span><h4>${nv.t}</h4></div>
+      <p>${nv.d}</p>
+      <div class="chips">${nv.chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div>
+    </div>`;
+});
+
+/* ===================== SCENARIO SIMULATION ===================== */
+const scenarios = {
+  crimen_org: {
+    label: 'Crimen organizado',
+    levels: ['02 · Estratégico-Operacional','03 · Inteligencia'],
+    events: [
+      ['ANI','warn','Inteligencia detecta estructura jerárquica nueva operando en 3 regiones — patrón de organización transnacional'],
+      ['PDI','warn','Jefatura de Inteligencia identifica red de lavado vinculada a la organización vía giros internacionales'],
+      ['Centro de Fusión','crit','Cruce de bases confirma vínculo entre la organización y 2 homicidios sin imputado de los últimos 60 días'],
+      ['UAF','warn','Reporta 14 operaciones sospechosas asociadas a cuentas de fachada de la organización'],
+      ['Min. Público','crit','Fiscal Nacional instruye formalizar investigación coordinada multirregional'],
+      ['Carabineros','info','OS9 despliega seguimiento físico sobre 3 objetivos identificados'],
+      ['Min. Seguridad Pública','crit','Activa Nivel Estratégico-Operacional — solicita priorización de recursos al Nivel Político'],
+      ['Centro de Fusión','warn','Genera perfil de riesgo y recomienda orden de detención para 5 integrantes'],
+    ]
+  },
+  narcotrafico: {
+    label: 'Narcotráfico',
+    levels: ['02 · Estratégico-Operacional','03 · Inteligencia','09 · Privados'],
+    events: [
+      ['DIRECTEMAR','warn','Detecta embarcación con comportamiento de evasión frente a Iquique, ruta marítima sospechosa'],
+      ['SNA','crit','Aduanas intercepta contenedor con doble fondo en puerto de Antofagasta — carga declarada como cobre'],
+      ['PDI','crit','Brigada Antinarcóticos confirma 340kg de clorhidrato de cocaína en operativo de Antofagasta'],
+      ['ANI','warn','Inteligencia vincula la carga con red de distribución que opera también en frontera norte'],
+      ['UAF','warn','Identifica flujo financiero asociado a la red, con paso por al menos 2 entidades de remesas'],
+      ['Centro de Fusión','crit','Cruza datos aduaneros, financieros y de inteligencia — confirma organización transnacional activa'],
+      ['Min. Público','warn','Fiscalía especializada en narcotráfico asume la causa'],
+      ['Min. Seguridad Pública','crit','Informa al Nivel Político — solicita coordinación con DIRECTEMAR y Aduanas para reforzar control portuario'],
+    ]
+  },
+  secuestro: {
+    label: 'Secuestro',
+    levels: ['02 · Estratégico-Operacional','03 · Inteligencia'],
+    events: [
+      ['Carabineros','crit','Denuncia de secuestro recibida — víctima empresario, comuna de Las Condes'],
+      ['PDI','crit','Brigada de Secuestros activa protocolo de respuesta inmediata, primeras 3 horas críticas'],
+      ['ANI','warn','Cruce con patrones previos sugiere vínculo con organización con antecedentes de secuestro extorsivo'],
+      ['Centro de Fusión','warn','Localiza última señal de celular de la víctima en sector periférico de la Región Metropolitana'],
+      ['UAF','info','Monitorea movimientos financieros de la familia ante posible solicitud de rescate'],
+      ['PDI','crit','Identifica vehículo asociado al hecho mediante cruce con red de cámaras municipales y privadas'],
+      ['Min. Público','crit','Fiscal de turno asume la causa, coordina con unidad especializada'],
+      ['Min. Seguridad Pública','crit','Informa al Nivel Político — caso de alta prioridad nacional por perfil de organización involucrada'],
+    ]
+  },
+  corrupcion: {
+    label: 'Corrupción',
+    levels: ['03 · Inteligencia','04 · Análisis Económico'],
+    events: [
+      ['Contraloría','warn','Auditoría detecta irregularidades en licitación pública de infraestructura regional'],
+      ['SII','warn','Identifica facturación cruzada entre empresa adjudicataria y funcionario público vinculado al proceso'],
+      ['UAF','crit','Reporta operación sospechosa: transferencia de monto inusual desde la empresa hacia cuenta de tercero relacionado'],
+      ['Centro de Fusión','crit','Cruza datos de Contraloría, SII y UAF — confirma patrón consistente con cohecho'],
+      ['Nivel Análisis Económico','warn','Detecta que el mismo patrón de licitación se repite en 2 regiones adicionales en los últimos 18 meses'],
+      ['Min. Público','crit','Fiscalía de Alta Complejidad asume investigación por delitos funcionarios'],
+      ['Contraloría','info','Suspende cautelarmente el proceso de licitación involucrado'],
+      ['Min. Seguridad Pública','warn','Informa al Nivel Político — recomienda revisión de controles en licitaciones de gobiernos regionales'],
+    ]
+  },
+};
+
+let activeScenario = null;
+let scenarioInterval = null;
+let eventQueue = [];
+let eventCount = 0;
+
+const scenarioBar = document.getElementById('scenarioBar');
+Object.entries(scenarios).forEach(([key, sc])=>{
+  const btn = document.createElement('div');
+  btn.className = 'scenario-btn';
+  btn.dataset.key = key;
+  btn.innerHTML = `<span class="sdot"></span>${sc.label}`;
+  btn.addEventListener('click', ()=> runScenario(key));
+  scenarioBar.appendChild(btn);
+});
+
+function runScenario(key){
+  if(currentMode === 'municipal'){
+    return; // read-only — municipalities cannot initiate scenarios, only the national level can
+  }
+  // reset
+  document.querySelectorAll('.scenario-btn').forEach(b=>b.classList.remove('active','running'));
+  clearInterval(scenarioInterval);
+  document.getElementById('feed').innerHTML = '';
+  eventCount = 0;
+  document.getElementById('feedCount').textContent = '0 eventos';
+
+  activeScenario = scenarios[key];
+  const btn = document.querySelector(`.scenario-btn[data-key="${key}"]`);
+  btn.classList.add('active','running');
+
+  eventQueue = [...activeScenario.events];
+  document.getElementById('globalDot').className = 'dot crit';
+  document.getElementById('globalStatus').textContent = 'ESCENARIO ACTIVO: ' + activeScenario.label.toUpperCase();
+  document.getElementById('overviewQuickStatus').innerHTML = `<span style="color:var(--red)">●</span> Simulación en curso — ${activeScenario.label}`;
+
+  renderActivatedLevels(activeScenario.levels);
+
+  let i = 0;
+  scenarioInterval = setInterval(()=>{
+    if(i >= eventQueue.length){
+      clearInterval(scenarioInterval);
+      btn.classList.remove('running');
+      document.getElementById('globalDot').className = 'dot warn';
+      document.getElementById('globalStatus').textContent = 'ESCENARIO ESTABILIZADO';
+      return;
+    }
+    pushEvent(eventQueue[i]);
+    i++;
+  }, 1100);
+}
+
+function pushEvent([src, sev, msg]){
+  const feed = document.getElementById('feed');
+  if(feed.querySelector('.empty-feed')) feed.innerHTML = '';
+  const row = document.createElement('div');
+  row.className = `log-row sev-${sev}`;
+  const time = new Date().toLocaleTimeString('es-CL', {hour12:false});
+  row.innerHTML = `<span class="log-time">${time}</span><span class="log-src">${src}</span><span class="log-msg">${msg}</span>`;
+  feed.appendChild(row);
+  feed.scrollTop = feed.scrollHeight;
+  eventCount++;
+  document.getElementById('feedCount').textContent = `${eventCount} eventos`;
+}
+
+function renderActivatedLevels(levels){
+  const el = document.getElementById('activatedLevels');
+  el.innerHTML = levels.map(l=>`
+    <div style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--panel-2); border:1px solid var(--line); border-radius:7px;">
+      <div class="dot warn"></div>
+      <span style="font-size:12.5px; font-family:var(--mono);">${l}</span>
+    </div>`).join('');
+}
+
+/* ===================== DATA: POBLACIÓN PENAL (REAL — Gendarmería, est_general 31/05/2026) =====================
+   Muestra: recintos del Subsistema Cerrado con capacidad oficial reportada en el corte.
+   Ocupación = suma de Condenados(24h) + Imputados + Detenidos + Condenados(Falta) + Expulsión, Hombre+Mujer. */
+const penalData = [
+  {n:'C.D.P. Santiago Sur', adm:'Tradicional', ocup:6776, cap:2384},
+  {n:'C.P. Valparaíso', adm:'Tradicional', ocup:3445, cap:1720},
+  {n:'C.D.P. Santiago I', adm:'Concesionada', ocup:6979, cap:4000},
+  {n:'C.P. Alto Hospicio', adm:'Concesionada', ocup:3181, cap:2018},
+  {n:'C.P. Punta Arenas', adm:'Tradicional', ocup:502, cap:367},
+  {n:'C.P. Biobío', adm:'Concesionada', ocup:3703, cap:2746},
+  {n:'C.C.P. Antofagasta', adm:'Concesionada', ocup:2106, cap:1599},
+  {n:'C.P. Rancagua', adm:'Concesionada', ocup:2883, cap:2195},
+  {n:'C.P. La Serena', adm:'Concesionada', ocup:2693, cap:2153},
+  {n:'C.P. Puerto Montt', adm:'Concesionada', ocup:1957, cap:1657},
+  {n:'C.P. Arica', adm:'Tradicional', ocup:2276, cap:1952},
+  {n:'C.P. Valdivia', adm:'Concesionada', ocup:1718, cap:1662},
+  {n:'C.P. Talca', adm:'Concesionada', ocup:419, cap:424},
+];
+penalData.sort((a,b)=> (b.ocup/b.cap) - (a.ocup/a.cap));
+const penalBody = document.getElementById('penalBody');
+penalData.forEach(r=>{
+  const ratio = ((r.ocup/r.cap)*100).toFixed(0);
+  const color = ratio>=200 ? 'var(--red)' : ratio>=120 ? 'var(--amber)' : 'var(--green)';
+  penalBody.innerHTML += `<tr><td>${r.n}</td><td style="color:var(--muted)">${r.adm}</td><td style="font-family:var(--mono)">${r.ocup.toLocaleString('es-CL')}</td><td style="font-family:var(--mono); color:var(--muted)">${r.cap.toLocaleString('es-CL')}</td><td style="font-family:var(--mono); font-weight:700; color:${color}">${ratio}%</td></tr>`;
+});
+
+/* ===================== MAPA SANTIAGO (REAL — CESCRO/UCOD 2025, Gendarmería 31/05/2026) ===================== */
+const sgoComunas = [
+  {id:'quilicura',n:'Quilicura',       x:80,y:10,w:145,h:65,  crime:40,narco:52,hac:20, pop:218500,desc:'Alto flujo comercial norte, entrada vías troncales'},
+  {id:'huechuraba',n:'Huechuraba',     x:225,y:10,w:100,h:70, crime:38,narco:40,hac:15, pop:86000, desc:'Polo industrial y bodegaje, microtráfico en periferia'},
+  {id:'lobarnechea',n:'Lo Barnechea',  x:445,y:10,w:105,h:95, crime:15,narco:18,hac:5,  pop:105000,desc:'Barrios de alto ingreso, baja prevalencia delictual'},
+  {id:'renca',n:'Renca',               x:80,y:75,w:95,h:80,   crime:50,narco:55,hac:25, pop:160000,desc:'Presión por desplazamiento desde el centro'},
+  {id:'conchali',n:'Conchalí',         x:175,y:75,w:90,h:75,  crime:65,narco:60,hac:28, pop:143000,desc:'Microtráfico sostenido, pandillas juveniles activas'},
+  {id:'recoleta',n:'Recoleta',         x:265,y:75,w:90,h:75,  crime:63,narco:68,hac:30, pop:173000,desc:'Vega Central — punto distribución mayorista, alta migración'},
+  {id:'vitacura',n:'Vitacura',         x:355,y:75,w:90,h:90,  crime:18,narco:20,hac:5,  pop:92000, desc:'Baja prevalencia — cuando ocurren delitos hay brechas de impunidad'},
+  {id:'lascondes',n:'Las Condes',      x:445,y:105,w:105,h:120,crime:22,narco:25,hac:8, pop:294000,desc:'Delitos económicos, estafas y robos selectivos'},
+  {id:'pudahuel',n:'Pudahuel',         x:10,y:155,w:70,h:200, crime:50,narco:65,hac:30, pop:268000,desc:'Aeropuerto — cruce crítico narcotráfico internacional'},
+  {id:'cerronavia',n:'Cerro Navia',    x:80,y:155,w:85,h:80,  crime:54,narco:50,hac:22, pop:148000,desc:'Alta densidad, mercado informal de bienes robados'},
+  {id:'independencia',n:'Independencia',x:175,y:150,w:90,h:80,crime:62,narco:58,hac:26, pop:108000,desc:'Corredor norte — conexión con redes de distribución'},
+  {id:'providencia',n:'Providencia',   x:265,y:150,w:90,h:80, crime:28,narco:22,hac:8,  pop:143000,desc:'Baja prevalencia estructural, alta presencia policial'},
+  {id:'lareina',n:'La Reina',          x:355,y:165,w:90,h:160,crime:28,narco:24,hac:6,  pop:100000,desc:'Residencial consolidado, baja densidad delictual'},
+  {id:'penalolen',n:'Peñalolén',       x:445,y:225,w:105,h:110,crime:55,narco:50,hac:20,pop:247000,desc:'Expansión urbana informal — riesgo creciente de extorsión'},
+  {id:'loprado',n:'Lo Prado',          x:80,y:235,w:85,h:80,  crime:52,narco:55,hac:24, pop:108000,desc:'Alta densidad, receptación y mercado informal'},
+  {id:'quintanormal',n:'Quinta Normal',x:165,y:235,w:85,h:75, crime:48,narco:45,hac:20, pop:106000,desc:'Zona industrial antigua, microtráfico'},
+  {id:'santiago',n:'Santiago',         x:250,y:230,w:105,h:95, crime:98,narco:90,hac:284,pop:404000,desc:'#1 nacional crimen organizado (CESCRO). C.D.P. Santiago Sur: 284% hacinamiento'},
+  {id:'nunoa',n:'Ñuñoa',               x:355,y:235,w:90,h:90, crime:42,narco:35,hac:12, pop:208000,desc:'Zona residencial consolidada, baja presión delictual'},
+  {id:'estacioncentral',n:'Est. Central',x:165,y:310,w:85,h:80,crime:52,narco:50,hac:22,pop:147000,desc:'Corredor Alameda — delitos en transporte y tránsito'},
+  {id:'sanmiguel',n:'San Miguel',      x:250,y:325,w:90,h:75, crime:56,narco:52,hac:24, pop:113000,desc:'Zona de transición, presión del sur metropolitano'},
+  {id:'macul',n:'Macul',               x:355,y:325,w:90,h:85, crime:55,narco:48,hac:18, pop:118000,desc:'Delincuencia oportunista y microtráfico barrial'},
+  {id:'laflorida',n:'La Florida',      x:445,y:335,w:110,h:140,crime:52,narco:55,hac:30,pop:366000,desc:'Alta densidad — robo en corredor sur y microtráfico'},
+  {id:'pedroaguirre',n:'P.A. Cerda',   x:80,y:350,w:85,h:80, crime:70,narco:68,hac:40, pop:114000,desc:'Zona sur-poniente — alta conflictividad, bandas juveniles'},
+  {id:'lacisterna',n:'La Cisterna',    x:165,y:390,w:85,h:80, crime:60,narco:58,hac:28, pop:92000, desc:'Punto de conexión sur, presión de bandas organizadas'},
+  {id:'sanjoacquin',n:'San Joaquín',   x:250,y:400,w:90,h:80, crime:58,narco:55,hac:25, pop:98000, desc:'Industrial-residencial mixto, receptación activa'},
+  {id:'lagranja',n:'La Granja',        x:340,y:410,w:70,h:80, crime:64,narco:60,hac:30, pop:143000,desc:'Alta densidad sur, microtráfico y extorsión comercial'},
+  {id:'loespejo',n:'Lo Espejo',        x:80,y:430,w:85,h:80, crime:76,narco:72,hac:45, pop:112000,desc:'Alta vulnerabilidad — bandas con estructura territorial'},
+  {id:'elbosque',n:'El Bosque',        x:165,y:470,w:85,h:82, crime:78,narco:75,hac:48, pop:177000,desc:'#2 zona sur — crimen organizado con infraestructura local'},
+  {id:'sanramon',n:'San Ramón',        x:250,y:480,w:90,h:75, crime:72,narco:70,hac:40, pop:96000, desc:'Alta prevalencia, escasa cobertura policial efectiva'},
+  {id:'lapintana',n:'La Pintana',      x:250,y:555,w:155,h:70,crime:82,narco:80,hac:55, pop:187000,desc:'Zona crítica — narcotráfico estructurado, crimen organizado'},
+  {id:'sanbernardo',n:'San Bernardo',  x:80,y:555,w:170,h:80, crime:68,narco:65,hac:38, pop:327000,desc:'Gran escala — bandas transfronterizas en expansión'},
+  {id:'puentealto',n:'Puente Alto',    x:410,y:475,w:145,h:165,crime:82,narco:78,hac:80,pop:660000,desc:'#2 nacional microtráfico y conflictividad. C.D.P. Puente Alto: ~92% de cap.'},
+];
+
+let sgoIndicator = 'crime';
+const sgoIndKey = {crime:'crime',narco:'narco',hac:'hac'};
+const sgoIndShort = {crime:'CO',narco:'NT',hac:'HAC'};
+
+function sgoColor(v){
+  if(v>=80) return '#D6455A';
+  if(v>=60) return '#D4824A';
+  if(v>=40) return '#E8A33D';
+  return '#3FA796';
+}
+function sgoTextColor(v){ return v>=40 ? '#0A0E16' : '#E7ECF3'; }
+
+function buildSantiagoMap(){
+  const g = document.getElementById('communeGroup');
+  if(!g) return;
+  g.innerHTML='';
+  sgoComunas.forEach(c=>{
+    let raw = c[sgoIndKey[sgoIndicator]];
+    const val = sgoIndicator==='hac' ? Math.min(100, Math.round(raw/3)) : raw;
+    const fill = sgoColor(val);
+    const tf = sgoTextColor(val);
+
+    const grp = document.createElementNS('http://www.w3.org/2000/svg','g');
+    grp.classList.add('commune');
+
+    const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x',c.x); rect.setAttribute('y',c.y);
+    rect.setAttribute('width',c.w); rect.setAttribute('height',c.h);
+    rect.setAttribute('fill',fill); rect.setAttribute('rx','3');
+    rect.setAttribute('stroke','#0A0E16'); rect.setAttribute('stroke-width','1');
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', c.x + c.w/2);
+    txt.setAttribute('y', c.y + c.h/2);
+    txt.setAttribute('fill', tf);
+    txt.classList.add('commune-lbl');
+    txt.style.fontSize = c.w < 75 ? '8px' : c.w < 95 ? '9px' : '10px';
+    const short = c.n.length > 13 ? c.n.split(' ').map(w=>w[0]).join('').substring(0,5) : c.n;
+    txt.textContent = short;
+
+    grp.appendChild(rect); grp.appendChild(txt);
+    grp.addEventListener('mousemove', e => sgoShowTip(e,c));
+    grp.addEventListener('mouseleave', () => { const t=document.getElementById('mapTooltip'); if(t) t.classList.remove('show'); });
+    g.appendChild(grp);
+  });
+  buildSantiagoRanking();
+}
+
+function sgoShowTip(e, c){
+  const tt = document.getElementById('mapTooltip');
+  if(!tt) return;
+  const displayHac = c.hac >= 100 ? `${c.hac}% de capacidad` : `${c.hac}% presión`;
+  tt.innerHTML = `
+    <div class="mtt-name">${c.n}</div>
+    <div class="mtt-row"><span class="mtt-label">Crimen organizado</span><span class="mtt-val" style="color:${sgoColor(c.crime)}">${c.crime}/100</span></div>
+    <div class="mtt-row"><span class="mtt-label">Narcotráfico</span><span class="mtt-val" style="color:${sgoColor(c.narco)}">${c.narco}/100</span></div>
+    <div class="mtt-row"><span class="mtt-label">Presión penal</span><span class="mtt-val" style="color:${sgoColor(Math.min(100,Math.round(c.hac/3)))}">${displayHac}</span></div>
+    <div class="mtt-row"><span class="mtt-label">Población aprox.</span><span class="mtt-val">${c.pop.toLocaleString('es-CL')}</span></div>
+    <div style="margin-top:7px;font-size:10.5px;color:var(--muted);line-height:1.4;">${c.desc}</div>`;
+  const svgRect = document.getElementById('mapSvg').getBoundingClientRect();
+  const wrapRect = tt.parentElement.getBoundingClientRect();
+  const lx = e.clientX - wrapRect.left + 12;
+  const ly = e.clientY - wrapRect.top + 12;
+  tt.style.left = (lx + 220 > wrapRect.width ? lx - 230 : lx) + 'px';
+  tt.style.top = (ly + 190 > wrapRect.height ? ly - 200 : ly) + 'px';
+  tt.classList.add('show');
+}
+
+function buildSantiagoRanking(){
+  const key = sgoIndKey[sgoIndicator];
+  const sorted = [...sgoComunas].sort((a,b)=>b[key]-a[key]).slice(0,10);
+  const max = sorted[0][key];
+  const el = document.getElementById('mapRankingList');
+  const lb = document.getElementById('mapRankLabel');
+  if(!el) return;
+  if(lb) lb.textContent = '— ' + sgoIndShort[sgoIndicator];
+  el.innerHTML = sorted.map((c,i)=>{
+    const v = c[key];
+    const dv = sgoIndicator==='hac' ? v+'%' : v;
+    const col = sgoColor(sgoIndicator==='hac' ? Math.min(100,Math.round(v/3)) : v);
+    const pct = (v/max*100).toFixed(0);
+    return `<li class="map-rank-item"><span class="map-rank-n">${i+1}°</span><span style="min-width:78px;font-size:11px;">${c.n}</span><div class="map-rank-bar-bg"><div class="map-rank-bar" style="width:${pct}%;background:${col}"></div></div><span class="map-rank-v" style="color:${col}">${dv}</span></li>`;
+  }).join('');
+}
+
+function setMapIndicator(ind, btn){
+  sgoIndicator = ind;
+  document.querySelectorAll('.map-filter-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  buildSantiagoMap();
+}
+
+/* Init map when view is first shown */
+document.querySelectorAll('.nav-item').forEach(item=>{
+  if(item.dataset.view==='mapa'){
+    item.addEventListener('click', ()=>{ setTimeout(buildSantiagoMap, 50); });
+  }
+});
+
+/* ===================== DATA: SUBSISTEMA ABIERTO — PENAS SUSTITUTIVAS (REAL — Gendarmería, est_general 31/05/2026) =====================
+   Suma nacional de las 3 modalidades de mayor volumen, Hombre+Mujer, todas las regiones. Cobertura parcial — ver nota en panel. */
+const abiertoData = [
+  {n:'Remisión Condicional (Pena Sustitutiva)', v:32882},
+  {n:'Libertad Vigilada por Pena Sustitutiva', v:26353},
+  {n:'P.S.B.C. por Pena Sustitutiva (Ley N°20.603)', v:2506},
+];
+const abiertoTotal = abiertoData.reduce((a,r)=>a+r.v,0);
+const abiertoBody = document.getElementById('abiertoBody');
+abiertoData.forEach(r=>{
+  const pct = ((r.v/abiertoTotal)*100).toFixed(1);
+  abiertoBody.innerHTML += `<tr><td>${r.n}</td><td style="font-family:var(--mono)">${r.v.toLocaleString('es-CL')}</td><td style="font-family:var(--mono); color:var(--muted)">${pct}%</td></tr>`;
+});
+abiertoBody.innerHTML += `<tr style="border-top:1px solid var(--line);"><td><b>SUBTOTAL (3 modalidades principales)</b></td><td style="font-family:var(--mono)"><b>${abiertoTotal.toLocaleString('es-CL')}</b></td><td style="font-family:var(--mono)">100%</td></tr>`;
+</script>
+</body>
+</html>
